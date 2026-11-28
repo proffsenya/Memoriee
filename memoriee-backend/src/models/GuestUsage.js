@@ -6,6 +6,7 @@ const GuestUsage = sequelize.define('GuestUsage', {
   eventId: { type: DataTypes.UUID, allowNull: false },
   guestId: { type: DataTypes.STRING, allowNull: false },
   count: { type: DataTypes.INTEGER, defaultValue: 0 },
+  usedReservePhotos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
 }, { timestamps: true });
 
 module.exports = GuestUsage;

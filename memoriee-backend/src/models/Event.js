@@ -36,9 +36,14 @@ const Event = sequelize.define('Event', {
     defaultValue: 0
   },
   photosPerGuest: { type: DataTypes.INTEGER, defaultValue: 30 },
+  guestCodesRequired: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   guestCount: { type: DataTypes.INTEGER, allowNull: false },
   totalPhotos: { type: DataTypes.INTEGER, allowNull: false },
   usedPhotos: { type: DataTypes.INTEGER, defaultValue: 0 },
+  personalPhotos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  usedPersonalPhotos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  reservePhotos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  photoLimitsReconciled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   userId: { type: DataTypes.UUID, references: { model: User, key: 'id' } },
 }, { timestamps: true });
 

@@ -14,6 +14,7 @@ export type Event = {
   photosPerGuest: number;
   guestCount: number;
   totalPhotos: number;
+  reservePhotos?: number;
   usedPhotos: number;
   createdAt: string;
 };

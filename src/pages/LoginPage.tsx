@@ -8,17 +8,20 @@ import { LogIn } from 'lucide-react';
 export const LoginPage = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const { loading, error } = useAppSelector((state) => state.user);
+  const { loading } = useAppSelector((state) => state.user);
+  const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    setError(null);
     try {
       await dispatch(loginUser({ email, password })).unwrap();
       navigate('/');
     } catch (error) {
-      console.error('Login error:', error);
+      setError(typeof error === 'string' ? error : 'Не удалось войти. Попробуйте ещё раз.');
     }
   };
 
@@ -36,8 +39,8 @@ export const LoginPage = () => {
         </div>
         <h2 className="mb-2 text-3xl font-bold text-center text-white">Вход</h2>
         <p className="mb-6 text-sm text-center text-gray-400">Добро пожаловать обратно в Memoriee</p>
-        {error && <div className="p-3 mb-4 text-sm text-red-200 border rounded-lg bg-red-900/30 border-red-700/50">{error}</div>}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <div role="alert" className="p-3 mb-4 text-sm text-red-200 border rounded-lg bg-red-900/30 border-red-700/50">{error}</div>}
+        <form onSubmit={handleSubmit} onChange={() => setError(null)} className="space-y-4">
           <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <Input type="password" placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} required />
           <Button type="submit" disabled={loading} className="w-full">

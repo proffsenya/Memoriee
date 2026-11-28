@@ -1,10 +1,7 @@
 const Photo = require('../models/Photo');
 const Event = require('../models/Event');
 const GuestUsage = require('../models/GuestUsage');
-const fs = require('fs').promises;
-const path = require('path');
-
-const uploadsDirectory = path.resolve(__dirname, '../../uploads');
+const { uploadsDirectory, storedPhotoName, removeStoredPhoto } = require('../config/photoStorage');
 
 exports.getEventPhotos = async (req, res) => {
   try {
@@ -29,7 +26,7 @@ exports.getPhotoFile = async (req, res, next) => {
     where: { id: photoId, eventId },
     include: [{ model: Event, where: { userId: req.userId }, attributes: [] }],
   });
-  const filename = photo && /^uploads\/([^/\\]+)$/.exec(photo.url)?.[1];
+  const filename = photo && storedPhotoName(photo.url);
   if (!filename) return res.status(404).json({ error: 'Photo not found' });
 
   res.sendFile(filename, {
@@ -55,7 +52,7 @@ exports.deletePhoto = async (req, res) => {
     if (!photo) return res.status(404).json({ error: 'Photo not found' });
     const event = await Event.findOne({ where: { id: photo.eventId, userId: req.userId } });
     if (!event) return res.status(403).json({ error: 'Forbidden' });
-    await fs.unlink(photo.url).catch(() => {});
+    await removeStoredPhoto(photo.url);
     await photo.destroy();
     res.json({ message: 'Photo deleted' });
   } catch (err) {
@@ -69,7 +66,7 @@ exports.deleteAllPhotos = async (req, res) => {
     if (!event) return res.status(404).json({ error: 'Event not found' });
     const photos = await Photo.findAll({ where: { eventId: req.params.eventId } });
     for (const photo of photos) {
-      await fs.unlink(photo.url).catch(() => {});
+      await removeStoredPhoto(photo.url);
     }
     await Photo.destroy({ where: { eventId: req.params.eventId } });
     await GuestUsage.destroy({ where: { eventId: req.params.eventId } });

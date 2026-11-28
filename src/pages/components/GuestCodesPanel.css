@@ -1,0 +1,124 @@
+.guest-code-print-dialog {
+  width: min(52rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid #475569;
+  border-radius: 1rem;
+  background: #1e293b;
+  color: #fff;
+}
+
+.guest-code-print-dialog::backdrop {
+  background: rgb(2 6 23 / 75%);
+}
+
+.guest-code-print-toolbar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: 1px solid #475569;
+  background: #1e293b;
+  font-weight: 600;
+}
+
+.guest-code-print-toolbar span {
+  color: #cbd5e1;
+}
+
+.guest-code-sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.guest-code-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px dashed #94a3b8;
+  border-radius: 0.5rem;
+  background: white;
+  color: #0f172a;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.guest-code-card img {
+  width: 7rem;
+  height: 7rem;
+}
+
+.guest-code-card b {
+  white-space: nowrap;
+  font: bold 1.4rem monospace;
+}
+
+@media print {
+  body:has(> #guest-code-print-root) > :not(#guest-code-print-root),
+  #guest-code-print-root .guest-code-print-toolbar {
+    display: none !important;
+  }
+
+  body:has(> #guest-code-print-root) {
+    background: white !important;
+    color: black;
+    min-height: 0;
+  }
+
+  #guest-code-print-root .guest-code-print-dialog {
+    display: block;
+    position: static;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: white;
+    color: black;
+  }
+
+  #guest-code-print-root .guest-code-print-dialog::backdrop {
+    display: none;
+  }
+
+  #guest-code-print-root .guest-code-sheets {
+    display: block;
+    padding: 0;
+    font-size: 0;
+  }
+
+  #guest-code-print-root .guest-code-card {
+    box-sizing: border-box;
+    display: inline-flex;
+    width: 33.333%;
+    vertical-align: top;
+    gap: 0;
+    padding: 4mm;
+    border: 0.3mm dashed #aaa;
+    border-radius: 0;
+    break-inside: avoid;
+    font-size: 10pt;
+  }
+
+  #guest-code-print-root .guest-code-card img {
+    width: 28mm;
+    height: 28mm;
+  }
+
+  #guest-code-print-root .guest-code-card b {
+    font-size: 20pt;
+  }
+}

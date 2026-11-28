@@ -1,7 +1,12 @@
 const Event = require('../models/Event');
 const Photo = require('../models/Photo');
 const GuestUsage = require('../models/GuestUsage');
-const { Op } = require('sequelize');
+const GuestCode = require('../models/GuestCode');
+const EventPhotoTopUp = require('../models/EventPhotoTopUp');
+const { planPhotoLimit } = require('../services/photoQuota');
+const sequelize = require('../config/database');
+const { removeStoredPhoto } = require('../config/photoStorage');
+const { Transaction } = require('sequelize');
 
 const PRESET_FILTERS = {
   'warm': {
@@ -48,12 +53,7 @@ exports.createEvent = async (req, res) => {
     
     if (plan && filters) {
       // Это план с несколькими фильтрами
-      const planMaxPhotos = {
-        'Свадебный': 200,
-        'Праздничный': 400,
-        'Премиум': 500
-      };
-      totalPhotos = (planMaxPhotos[plan] || 200) + (extraPhotos || 0);
+      totalPhotos = planPhotoLimit(plan) + (extraPhotos || 0);
       eventFilters = filters;
       finalFilterParams = null;
     } else {
@@ -75,6 +75,8 @@ exports.createEvent = async (req, res) => {
       extraPhotos: extraPhotos || 0,
       photosPerGuest, 
       guestCount, 
+      guestCodesRequired: true,
+      photoLimitsReconciled: true,
       totalPhotos,
       userId: req.userId,
     });
@@ -108,17 +110,11 @@ exports.updateEvent = async (req, res) => {
     const event = await Event.findOne({ where: { id: req.params.id, userId: req.userId } });
     if (!event) return res.status(404).json({ error: 'Event not found' });
     
-    const { filterId, filterParams, ...otherData } = req.body;
-    const updateData = { ...otherData };
-    
-    if (filterParams) {
-      updateData.filterParams = filterParams;
+    if ('photosPerGuest' in req.body || 'totalPhotos' in req.body) {
+      return res.status(400).json({ error: 'Для изменения лимита используйте докупку кадров' });
     }
-    if (filterId) {
-      updateData.filterId = filterId;
-    }
-    
-    await event.update(updateData);
+    const { name, date, category, filter, filters, filterId, filterParams } = req.body;
+    await event.update({ name, date, category, filter, filters, filterId, filterParams });
     res.json(event);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -127,17 +123,22 @@ exports.updateEvent = async (req, res) => {
 
 exports.deleteEvent = async (req, res) => {
   try {
-    const event = await Event.findOne({ where: { id: req.params.id, userId: req.userId } });
-    if (!event) return res.status(404).json({ error: 'Event not found' });
-    // удаляем связанные фото с диска
-    const photos = await Photo.findAll({ where: { eventId: event.id } });
-    const fs = require('fs').promises;
+    const photos = await sequelize.transaction({ type: Transaction.TYPES.IMMEDIATE }, async (transaction) => {
+      const event = await Event.findOne({ where: { id: req.params.id, userId: req.userId }, transaction });
+      if (!event) return null;
+      const where = { eventId: event.id };
+      const eventPhotos = await Photo.findAll({ where, transaction });
+      await Photo.destroy({ where, transaction });
+      await GuestUsage.destroy({ where, transaction });
+      await EventPhotoTopUp.destroy({ where, transaction });
+      await GuestCode.destroy({ where, transaction });
+      await event.destroy({ transaction });
+      return eventPhotos;
+    });
+    if (!photos) return res.status(404).json({ error: 'Event not found' });
     for (const photo of photos) {
-      await fs.unlink(photo.url).catch(() => {});
+      await removeStoredPhoto(photo.url);
     }
-    await Photo.destroy({ where: { eventId: event.id } });
-    await GuestUsage.destroy({ where: { eventId: event.id } });
-    await event.destroy();
     res.json({ message: 'Event deleted' });
   } catch (err) {
     res.status(500).json({ error: err.message });

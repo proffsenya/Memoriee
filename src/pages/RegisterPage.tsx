@@ -8,18 +8,21 @@ import { UserPlus } from 'lucide-react';
 export const RegisterPage = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const { loading, error } = useAppSelector((state) => state.user);
+  const { loading } = useAppSelector((state) => state.user);
+  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    setError(null);
     try {
       await dispatch(registerUser({ name, email, password })).unwrap();
       navigate('/');
     } catch (error) {
-      console.error('Register error:', error);
+      setError(typeof error === 'string' ? error : 'Не удалось зарегистрироваться. Попробуйте ещё раз.');
     }
   };
 
@@ -37,8 +40,8 @@ export const RegisterPage = () => {
         </div>
         <h2 className="mb-2 text-3xl font-bold text-center text-white">Регистрация</h2>
         <p className="mb-6 text-center text-gray-400 text-sm">Создайте аккаунт, чтобы начать использовать Memoriee</p>
-        {error && <div className="p-3 mb-4 text-red-200 bg-red-900/30 border border-red-700/50 rounded-lg text-sm">{error}</div>}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <div role="alert" className="p-3 mb-4 text-red-200 bg-red-900/30 border border-red-700/50 rounded-lg text-sm">{error}</div>}
+        <form onSubmit={handleSubmit} onChange={() => setError(null)} className="space-y-4">
           <Input placeholder="Ваше имя" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <Input type="password" placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} required />

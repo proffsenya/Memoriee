@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const { Transaction } = require('sequelize');
 require('dotenv').config();
 
 const sequelize = require('./config/database');
@@ -8,6 +9,7 @@ const eventRoutes = require('./routes/eventRoutes');
 const photoRoutes = require('./routes/photoRoutes');
 const guestRoutes = require('./routes/guestRoutes');
 const filterRoutes = require('./routes/filterRoutes');
+const { reconcileEventPhotoLimits } = require('./services/photoQuota');
 
 const app = express();
 
@@ -43,24 +45,31 @@ app.use('/api/photos', photoRoutes);
 app.use('/api/guest', guestRoutes);
 app.use('/api/filters', filterRoutes);
 
-// Database sync with foreign key constraint handling for SQLite
 const syncDatabase = async () => {
   try {
-    // Disable foreign keys before sync
-    await sequelize.query('PRAGMA foreign_keys = OFF');
-    
-    // Sync database schema
-    await sequelize.sync({ alter: true });
-    
-    // Re-enable foreign keys
-    await sequelize.query('PRAGMA foreign_keys = ON');
+    await sequelize.sync();
+    const schema = sequelize.getQueryInterface();
+    // Rebuilding SQLite tables can turn composite unique indexes into per-column constraints.
+    await sequelize.transaction({ type: Transaction.TYPES.IMMEDIATE }, async (transaction) => {
+      for (const model of Object.values(sequelize.models)) {
+        const table = model.getTableName();
+        const columns = await schema.describeTable(table, { transaction });
+        for (const attribute of Object.values(model.getAttributes())) {
+          if (!Object.hasOwn(columns, attribute.field)) {
+            await schema.addColumn(table, attribute.field, attribute, { transaction });
+          }
+        }
+      }
+    });
+    await reconcileEventPhotoLimits();
     
     console.log('Database synced successfully');
   } catch (err) {
     console.error('DB error:', err);
+    throw err;
   }
 };
 
-syncDatabase();
+app.locals.databaseReady = syncDatabase();
 
 module.exports = app;

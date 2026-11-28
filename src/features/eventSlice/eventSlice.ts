@@ -1,4 +1,5 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk, isAnyOf } from '@reduxjs/toolkit';
+import { isAxiosError } from 'axios';
 import apiClient from '../../shared/api/apiClient';
 import { Event } from '../../entities/event/types';
 import { FilterParams } from '../../entities/filter/types';
@@ -55,6 +56,40 @@ export const updateEvent = createAsyncThunk(
   }
 );
 
+export const topUpEventPhotos = createAsyncThunk(
+  'event/topUpPhotos',
+  async (
+    { eventId, ...purchase }: { eventId: string; amount?: number; totalFrames?: number; requestId: string; code?: string },
+    { rejectWithValue },
+  ) => {
+    try {
+      const { data } = await apiClient.post<Event>('/events/' + eventId + '/photo-top-ups', purchase);
+      return data;
+    } catch (error) {
+      return rejectWithValue(isAxiosError<{ error?: string }>(error)
+        ? error.response?.data?.error ?? 'Не удалось пополнить лимит'
+        : 'Не удалось пополнить лимит');
+    }
+  },
+);
+
+export const allocateEventReserve = createAsyncThunk(
+  'event/allocateReserve',
+  async (
+    { eventId, ...allocation }: { eventId: string; amount: number; requestId: string; code?: string; expectedRecipients?: number },
+    { rejectWithValue },
+  ) => {
+    try {
+      const { data } = await apiClient.post<Event>('/events/' + eventId + '/reserve-allocations', allocation);
+      return data;
+    } catch (error) {
+      return rejectWithValue(isAxiosError<{ error?: string }>(error)
+        ? error.response?.data?.error ?? 'Не удалось распределить резерв'
+        : 'Не удалось распределить резерв');
+    }
+  },
+);
+
 export const deleteEvent = createAsyncThunk('event/deleteEvent', async (eventId: string) => {
   await apiClient.delete(`/events/${eventId}`);
   return eventId;
@@ -88,6 +123,11 @@ const eventSlice = createSlice({
       .addCase(deleteEvent.fulfilled, (state, action) => {
         state.events = state.events.filter(e => e.id !== action.payload);
         if (state.currentEvent?.id === action.payload) state.currentEvent = null;
+      })
+      .addMatcher(isAnyOf(topUpEventPhotos.fulfilled, allocateEventReserve.fulfilled), (state, action) => {
+        const event = action.payload;
+        if (state.currentEvent?.id === event.id) state.currentEvent = event;
+        state.events = state.events.map(item => item.id === event.id ? event : item);
       });
   },
 });
