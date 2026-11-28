@@ -2,6 +2,9 @@ const Photo = require('../models/Photo');
 const Event = require('../models/Event');
 const GuestUsage = require('../models/GuestUsage');
 const fs = require('fs').promises;
+const path = require('path');
+
+const uploadsDirectory = path.resolve(__dirname, '../../uploads');
 
 exports.getEventPhotos = async (req, res) => {
   try {
@@ -10,11 +13,40 @@ exports.getEventPhotos = async (req, res) => {
     const photos = await Photo.findAll({ where: { eventId: req.params.eventId }, order: [['createdAt', 'ASC']] });
     const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
     const host = req.get('host');
-    const photosWithUrl = photos.map(p => ({ ...p.toJSON(), url: `${protocol}://${host}/${p.url}` }));
+    const photosWithUrl = photos.map(photo => ({
+      ...photo.toJSON(),
+      url: `${protocol}://${host}${req.baseUrl}/${photo.eventId}/${photo.id}/file`,
+    }));
     res.json(photosWithUrl);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+};
+
+exports.getPhotoFile = async (req, res, next) => {
+  const { eventId, photoId } = req.params;
+  const photo = await Photo.findOne({
+    where: { id: photoId, eventId },
+    include: [{ model: Event, where: { userId: req.userId }, attributes: [] }],
+  });
+  const filename = photo && /^uploads\/([^/\\]+)$/.exec(photo.url)?.[1];
+  if (!filename) return res.status(404).json({ error: 'Photo not found' });
+
+  res.sendFile(filename, {
+    root: uploadsDirectory,
+    cacheControl: false,
+    headers: {
+      'Cache-Control': 'private, no-store',
+      'Content-Type': 'image/jpeg',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  }, (err) => {
+    if (!err) return;
+    if (err.status === 404 && !res.headersSent) {
+      return res.status(404).json({ error: 'Photo not found' });
+    }
+    next(err);
+  });
 };
 
 exports.deletePhoto = async (req, res) => {

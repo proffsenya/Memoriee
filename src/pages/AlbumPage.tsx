@@ -7,15 +7,19 @@ import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { Info, X } from 'lucide-react';
 import { useToast } from '../shared/context/ToastContext';
+import type { Photo } from '../entities/photo/types';
+import { getPhotoFile } from '../shared/api/photos';
+import { AlbumPhotoImage } from './components/AlbumPhotoImage';
 
 export const AlbumPage = () => {
   const { eventId } = useParams();
   const dispatch = useAppDispatch();
   const { showToast } = useToast();
-  const { photos, loading } = useAppSelector((state) => state.photos);
+  const { photos: loadedPhotos, loading, error } = useAppSelector((state) => state.photos);
+  const photos = loadedPhotos.filter(photo => photo.eventId === eventId);
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
   const [selectAll, setSelectAll] = useState(false);
-  const [selectedPhotoInfo, setSelectedPhotoInfo] = useState<{ url: string; guestName: string; uploadedAt: string } | null>(null);
+  const [selectedPhotoInfo, setSelectedPhotoInfo] = useState<Photo | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteMode, setDeleteMode] = useState<'selected' | 'all'>('selected');
   const [isDeleting, setIsDeleting] = useState(false);
@@ -46,14 +50,17 @@ export const AlbumPage = () => {
   const downloadPhotos = async (photoIds: Set<string>) => {
     const photosToDownload = photos.filter(p => photoIds.has(p.id));
     if (photosToDownload.length === 0) return;
-    const zip = new JSZip();
-    for (const photo of photosToDownload) {
-      const response = await fetch(photo.url);
-      const blob = await response.blob();
-      zip.file(`${photo.id}.jpg`, blob);
+    try {
+      const zip = new JSZip();
+      for (const photo of photosToDownload) {
+        const blob = await getPhotoFile(photo.eventId, photo.id);
+        zip.file(`${photo.id}.jpg`, blob);
+      }
+      const content = await zip.generateAsync({ type: 'blob' });
+      saveAs(content, `album_${eventId}.zip`);
+    } catch {
+      showToast('Не удалось скачать фото', 'error');
     }
-    const content = await zip.generateAsync({ type: 'blob' });
-    saveAs(content, `album_${eventId}.zip`);
   };
 
   const handleDownloadSelected = () => {
@@ -101,20 +108,12 @@ export const AlbumPage = () => {
         showToast(`✓ Удалены все фото`, 'success');
       }
       dispatch(fetchPhotos(eventId!));
-    } catch (error) {
+    } catch {
       showToast('Ошибка при удалении фото', 'error');
     } finally {
       setIsDeleting(false);
       setShowDeleteDialog(false);
     }
-  };
-
-  const handleShowInfo = (photo: any) => {
-    setSelectedPhotoInfo({
-      url: photo.url,
-      guestName: photo.guestName || 'Неизвестный',
-      uploadedAt: new Date(photo.createdAt).toLocaleString(),
-    });
   };
 
   if (loading) {
@@ -151,7 +150,9 @@ export const AlbumPage = () => {
           )}
         </div>
 
-        {photos.length === 0 ? (
+        {error ? (
+          <p className="text-gray-400">Не удалось загрузить альбом</p>
+        ) : photos.length === 0 ? (
           <div className="py-12 text-center bg-slate-800 border border-slate-700 shadow-sm rounded-xl">
             <p className="text-gray-400">Пока нет загруженных фото</p>
           </div>
@@ -164,14 +165,15 @@ export const AlbumPage = () => {
                   selectedPhotos.has(photo.id) ? 'border-blue-500 shadow-lg' : 'border-transparent'
                 }`}
               >
-                <img
-                  src={photo.url}
-                  alt="wedding"
+                <AlbumPhotoImage
+                  eventId={photo.eventId}
+                  photoId={photo.id}
+                  alt="Фото"
                   className="object-cover w-full h-48"
                   onClick={() => handleSelectPhoto(photo.id)}
                 />
                 <button
-                  onClick={(e) => { e.stopPropagation(); handleShowInfo(photo); }}
+                  onClick={(e) => { e.stopPropagation(); setSelectedPhotoInfo(photo); }}
                   className="absolute p-1 text-white rounded-full bottom-2 right-2 bg-black/50 backdrop-blur-sm hover:bg-black/70"
                 >
                   <Info size={18} />
@@ -188,12 +190,17 @@ export const AlbumPage = () => {
       </div>
 
       {/* Модальное окно с информацией о фото */}
-      {selectedPhotoInfo && (
+      {selectedPhotoInfo && selectedPhotoInfo.eventId === eventId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setSelectedPhotoInfo(null)}>
           <div className="w-full max-w-sm p-4 bg-slate-800 border border-slate-700 rounded-xl" onClick={(e) => e.stopPropagation()}>
-            <img src={selectedPhotoInfo.url} alt="preview" className="object-cover w-full h-48 mb-4 rounded" />
-            <p className="text-gray-300"><strong className="text-white">Автор:</strong> {selectedPhotoInfo.guestName}</p>
-            <p className="text-gray-300"><strong className="text-white">Дата и время:</strong> {selectedPhotoInfo.uploadedAt}</p>
+            <AlbumPhotoImage
+              eventId={selectedPhotoInfo.eventId}
+              photoId={selectedPhotoInfo.id}
+              alt="Фото"
+              className="object-cover w-full h-48 mb-4 rounded"
+            />
+            <p className="text-gray-300"><strong className="text-white">Автор:</strong> {selectedPhotoInfo.guestName || 'Неизвестный'}</p>
+            <p className="text-gray-300"><strong className="text-white">Дата и время:</strong> {new Date(selectedPhotoInfo.createdAt ?? selectedPhotoInfo.uploadedAt).toLocaleString()}</p>
             <Button onClick={() => setSelectedPhotoInfo(null)} className="w-full mt-4">Закрыть</Button>
           </div>
         </div>

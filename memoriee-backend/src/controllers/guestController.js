@@ -1,8 +1,6 @@
 const Event = require('../models/Event');
 const Photo = require('../models/Photo');
 const GuestUsage = require('../models/GuestUsage');
-const upload = require('../middleware/uploadMiddleware');
-const fs = require('fs').promises;
 
 exports.getEventForGuest = async (req, res) => {
   try {
@@ -63,10 +61,9 @@ exports.uploadGuestPhoto = async (req, res) => {
     await usage.update({ count: usage.count + 1 });
     await event.update({ usedPhotos: event.usedPhotos + 1 });
 
-    const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
-    const host = req.get('host');
-    const fullUrl = `${protocol}://${host}/${fileUrl}`;
-    res.status(201).json({ ...photo.toJSON(), url: fullUrl });
+    const uploadedPhoto = photo.toJSON();
+    delete uploadedPhoto.url;
+    res.status(201).json(uploadedPhoto);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

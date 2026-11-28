@@ -3,4 +3,6 @@ export type Photo = {
   eventId: string;
   url: string;
   uploadedAt: string;
+  createdAt?: string;
+  guestName?: string | null;
 };
