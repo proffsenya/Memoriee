@@ -198,7 +198,11 @@ const GuestCamera = ({ eventId }: { eventId: string }) => {
 
   const capture = async () => {
     if (!access || !canCapture || uploadLoading) return;
-    const imageSrc = webcamRef.current?.getScreenshot();
+    const webcam = webcamRef.current;
+    const video = webcam?.video;
+    const imageSrc = webcam && video?.videoWidth && video.videoHeight
+      ? webcam.getScreenshot({ width: video.videoWidth, height: video.videoHeight })
+      : null;
     if (!imageSrc) {
       showToast('Не удалось сделать фото', 'error');
       return;
@@ -297,7 +301,7 @@ const GuestCamera = ({ eventId }: { eventId: string }) => {
         screenshotFormat="image/jpeg"
         videoConstraints={{ facingMode: 'environment' }}
         onUserMediaError={(err) => setCameraError(typeof err === 'string' ? err : err.message)}
-        className="absolute inset-0 object-cover w-full h-full"
+        className="absolute inset-0 object-contain w-full h-full"
       />
       
       {/* Top counter - guest name and remaining photos */}

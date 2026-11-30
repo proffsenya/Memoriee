@@ -18,23 +18,33 @@ const initialState: EventState = {
   error: null,
 };
 
-export const createEvent = createAsyncThunk(
+interface CreateEventInput {
+  name: string;
+  date: string;
+  category: string;
+  filterId?: string;
+  filterParams?: FilterParams;
+  filter?: string;
+  filters?: Array<{ id: string; name: string; params: FilterParams }>;
+  plan?: string;
+  extraPhotos?: number;
+  photosPerGuest: number;
+  guestCount: number;
+}
+
+export const createEvent = createAsyncThunk<Event, CreateEventInput, { rejectValue: string }>(
   'event/createEvent',
-  async (dto: { 
-    name: string; 
-    date: string; 
-    category: string; 
-    filterId?: string;
-    filterParams?: FilterParams;
-    filter?: string;
-    filters?: Array<{ id: string; name: string; params: FilterParams }>;
-    plan?: string;
-    extraPhotos?: number;
-    photosPerGuest: number; 
-    guestCount: number 
-  }) => {
-    const res = await apiClient.post('/events', dto);
-    return res.data;
+  async (dto, { rejectWithValue }) => {
+    try {
+      const res = await apiClient.post<Event>('/events', dto);
+      return res.data;
+    } catch (error) {
+      const response = isAxiosError<{ code?: string; error?: string }>(error) ? error.response?.data : undefined;
+      if (response?.code === 'INVALID_EVENT_DATE' && typeof response.error === 'string') {
+        return rejectWithValue(response.error);
+      }
+      throw error;
+    }
   }
 );
 
@@ -109,7 +119,10 @@ const eventSlice = createSlice({
         state.currentEvent = action.payload;
         state.events = [action.payload, ...state.events];
       })
-      .addCase(createEvent.rejected, (state, action) => { state.loading = false; state.error = action.error.message ?? null; })
+      .addCase(createEvent.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload ?? action.error.message ?? null;
+      })
       .addCase(fetchEvent.pending, (state) => { state.loading = true; })
       .addCase(fetchEvent.fulfilled, (state, action) => { state.loading = false; state.currentEvent = action.payload; })
       .addCase(fetchEvent.rejected, (state, action) => { state.loading = false; state.error = action.error.message ?? null; })

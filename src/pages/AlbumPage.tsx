@@ -192,12 +192,12 @@ export const AlbumPage = () => {
       {/* Модальное окно с информацией о фото */}
       {selectedPhotoInfo && selectedPhotoInfo.eventId === eventId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setSelectedPhotoInfo(null)}>
-          <div className="w-full max-w-sm p-4 bg-slate-800 border border-slate-700 rounded-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 bg-slate-800 border border-slate-700 rounded-xl" onClick={(e) => e.stopPropagation()}>
             <AlbumPhotoImage
               eventId={selectedPhotoInfo.eventId}
               photoId={selectedPhotoInfo.id}
               alt="Фото"
-              className="object-cover w-full h-48 mb-4 rounded"
+              className="block object-contain max-w-full max-h-[65dvh] mx-auto mb-4 rounded"
             />
             <p className="text-gray-300"><strong className="text-white">Автор:</strong> {selectedPhotoInfo.guestName || 'Неизвестный'}</p>
             <p className="text-gray-300"><strong className="text-white">Дата и время:</strong> {new Date(selectedPhotoInfo.createdAt ?? selectedPhotoInfo.uploadedAt).toLocaleString()}</p>

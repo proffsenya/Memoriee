@@ -18,6 +18,13 @@ const categories = [
 ];
 
 const PRICE_PER_PHOTO = 32;
+const PAST_DATE_ERROR = 'Дата мероприятия не может быть в прошлом';
+const eventDateFormatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Moscow',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 // Тарифы и их параметры
 const PLANS = {
@@ -39,6 +46,7 @@ export const CreateEventPage = () => {
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
+  const [dateError, setDateError] = useState<string | null>(null);
   const [category, setCategory] = useState(searchParams.get('category') || 'Свадьба');
   const [selectedFilter, setSelectedFilter] = useState<Filter | null>(null);
   const [selectedFilters, setSelectedFilters] = useState<Filter[]>([]);
@@ -78,6 +86,9 @@ export const CreateEventPage = () => {
     };
   }, [openDropdownIndex]);
 
+  const today = eventDateFormatter.format();
+  const displayedDateError = dateError ?? (date && date < today ? PAST_DATE_ERROR : null);
+  const areFiltersSelected = plan ? selectedFilters.length === plan.maxFilters : Boolean(selectedFilter);
   const totalPhotos = plan ? plan.maxPhotos + extraPhotos : guestCount * photosPerGuest;
   const totalPrice = plan ? plan.price + (extraPhotos * PRICE_PER_PHOTO) : totalPhotos * PRICE_PER_PHOTO;
 
@@ -102,8 +113,21 @@ export const CreateEventPage = () => {
     }
   };
 
+  const returnToDate = (error: string) => {
+    setDateError(error);
+    setStep(3);
+    setShowPaymentDialog(false);
+  };
+
+  const checkDate = () => {
+    if (date && date >= eventDateFormatter.format()) return true;
+    returnToDate(date ? PAST_DATE_ERROR : 'Выберите дату мероприятия');
+    return false;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!checkDate()) return;
     
     if (plan) {
       if (selectedFilters.length !== plan.maxFilters) {
@@ -120,11 +144,12 @@ export const CreateEventPage = () => {
   };
 
   const handleConfirmPayment = async () => {
+    if (!checkDate()) return;
     setLoading(true);
     try {
       const finalGuestCount = plan ? 999 : guestCount; // Безлимит для тарифов
       
-      const createEventPayload: any = {
+      const createEventPayload: Parameters<typeof createEvent>[0] = {
         name, 
         date, 
         category, 
@@ -139,7 +164,7 @@ export const CreateEventPage = () => {
           name: f.name,
           params: f.params
         }));
-        createEventPayload.plan = planName;
+        createEventPayload.plan = planName ?? undefined;
         createEventPayload.extraPhotos = extraPhotos;
       } else {
         // Для обычного события один фильтр
@@ -147,7 +172,15 @@ export const CreateEventPage = () => {
         createEventPayload.filterParams = selectedFilter!.params;
       }
 
-      const result = await dispatch(createEvent(createEventPayload)).unwrap();
+      const action = await dispatch(createEvent(createEventPayload));
+      if (createEvent.rejected.match(action)) {
+        if (action.payload) {
+          returnToDate(action.payload);
+          return;
+        }
+        throw action.error;
+      }
+      const result = action.payload;
       setShowPaymentDialog(false);
       showToast(`Событие создано! Оплачено ${totalPrice} ₽`, 'success');
       setTimeout(() => {
@@ -250,7 +283,22 @@ export const CreateEventPage = () => {
                 <h2 className="flex items-center gap-2 text-xl font-semibold text-white">
                   <span>📅</span> Когда событие?
                 </h2>
-                <Input type="date" value={date} onChange={e => setDate(e.target.value)} required />
+                <Input
+                  type="date"
+                  aria-label="Дата мероприятия"
+                  aria-invalid={Boolean(displayedDateError)}
+                  aria-describedby={displayedDateError ? 'event-date-error' : undefined}
+                  value={date}
+                  min={today}
+                  onChange={e => {
+                    setDate(e.target.value);
+                    setDateError(null);
+                  }}
+                  required
+                />
+                {displayedDateError && (
+                  <p id="event-date-error" role="alert" className="text-sm text-red-300">{displayedDateError}</p>
+                )}
                 
                 <div className="mt-6">
                   <div className="flex items-center justify-between mb-3">
@@ -365,12 +413,9 @@ export const CreateEventPage = () => {
                   <Button onClick={() => setStep(2)} variant="secondary" className="flex-1">Назад</Button>
                   <Button 
                     onClick={() => {
-                      const isValid = plan 
-                        ? date && selectedFilters.length === plan.maxFilters
-                        : date && selectedFilter;
-                      if (isValid) setStep(plan ? 5 : 4);
+                      if (checkDate() && areFiltersSelected) setStep(plan ? 5 : 4);
                     }}
-                    disabled={!date || (plan ? selectedFilters.length !== plan.maxFilters : !selectedFilter)}
+                    disabled={!date || Boolean(displayedDateError) || !areFiltersSelected}
                     className="flex-1"
                   >
                     Далее
