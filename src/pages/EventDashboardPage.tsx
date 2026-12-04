@@ -11,11 +11,11 @@ import { useToast } from '../shared/context/ToastContext';
 import { ChevronDown, X, Settings } from 'lucide-react';
 import { GuestCodesPanel } from './components/GuestCodesPanel';
 import { generateUUID } from '../shared/lib/uuid';
+import { photoPrice, planGuestCapacity } from '../entities/event/plans';
 
-const PRICE_PER_PHOTO = 32;
 const numberFormat = new Intl.NumberFormat('ru-RU');
 const formatNumber = (value: number) => numberFormat.format(value);
-const formatPrice = (frames: number) => numberFormat.format(BigInt(frames) * BigInt(PRICE_PER_PHOTO));
+const formatPrice = (frames: number) => numberFormat.format(BigInt(frames) * BigInt(photoPrice));
 
 type TopUp = { requestId: string; kind: 'all' | 'code' };
 
@@ -140,7 +140,7 @@ export const EventDashboardPage = () => {
 
   const isPersonalTopUp = topUp?.kind === 'code';
   const guestCount = currentEvent?.guestCount ?? 1;
-  const knownGuestCount = guestCount > 0 && !(currentEvent?.plan && guestCount === 999);
+  const knownGuestCount = guestCount > 0 && !(currentEvent?.plan && guestCount === planGuestCapacity);
   const eventFrames = eventExtraShots && eventExtraShots.eventId === currentEvent?.id
     ? eventExtraShots.amount
     : knownGuestCount ? guestCount : 100;
@@ -221,8 +221,13 @@ export const EventDashboardPage = () => {
                   <h1 className="mb-2 text-2xl font-bold text-white">{currentEvent.name}</h1>
                   <p className="text-gray-300">Дата: {new Date(currentEvent.date).toLocaleDateString()}</p>
                   <p className="text-gray-300">Категория: {currentEvent.category}</p>
-                  <p className="text-gray-300">Базовый лимит на гостя: {currentEvent.photosPerGuest} фото</p>
-                  <p className="text-gray-300">Количество гостей: {knownGuestCount ? formatNumber(guestCount) : 'без фиксированного числа'}</p>
+                  {currentEvent.plan && <p className="text-gray-300">Тариф: {currentEvent.plan}</p>}
+                  {knownGuestCount ? (
+                    <>
+                      <p className="text-gray-300">Базовый лимит на гостя: {currentEvent.photosPerGuest} фото</p>
+                      <p className="text-gray-300">Количество гостей: {formatNumber(guestCount)}</p>
+                    </>
+                  ) : <p className="text-gray-300">До {formatNumber(guestCount)} гостевых кодов</p>}
                   <p className="text-gray-300">Всего фото: {currentEvent.usedPhotos ?? 0} / {currentEvent.totalPhotos ?? (currentEvent.guestCount * currentEvent.photosPerGuest)}</p>
                 </div>
                 <div className="flex flex-col w-full gap-2 sm:flex-row sm:w-auto">

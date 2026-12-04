@@ -1,8 +1,7 @@
 import { createSlice, createAsyncThunk, isAnyOf } from '@reduxjs/toolkit';
 import { isAxiosError } from 'axios';
 import apiClient from '../../shared/api/apiClient';
-import { Event } from '../../entities/event/types';
-import { FilterParams } from '../../entities/filter/types';
+import type { CreateEventDTO, CreatePlanPurchaseDTO, Event } from '../../entities/event/types';
 
 interface EventState {
   currentEvent: Event | null;
@@ -18,21 +17,7 @@ const initialState: EventState = {
   error: null,
 };
 
-interface CreateEventInput {
-  name: string;
-  date: string;
-  category: string;
-  filterId?: string;
-  filterParams?: FilterParams;
-  filter?: string;
-  filters?: Array<{ id: string; name: string; params: FilterParams }>;
-  plan?: string;
-  extraPhotos?: number;
-  photosPerGuest: number;
-  guestCount: number;
-}
-
-export const createEvent = createAsyncThunk<Event, CreateEventInput, { rejectValue: string }>(
+export const createEvent = createAsyncThunk<Event, CreateEventDTO, { rejectValue: string }>(
   'event/createEvent',
   async (dto, { rejectWithValue }) => {
     try {
@@ -46,6 +31,21 @@ export const createEvent = createAsyncThunk<Event, CreateEventInput, { rejectVal
       throw error;
     }
   }
+);
+
+type PlanPurchaseError = { error: string; code?: string; eventIndex?: number };
+
+export const createPlanPurchase = createAsyncThunk<{ events: Event[] }, CreatePlanPurchaseDTO, { rejectValue: PlanPurchaseError }>(
+  'event/createPlanPurchase',
+  async (purchase, { rejectWithValue }) => {
+    try {
+      const { data } = await apiClient.post<{ events: Event[] }>('/events/plan-purchases', purchase);
+      return data;
+    } catch (error) {
+      const data = isAxiosError<PlanPurchaseError>(error) ? error.response?.data : undefined;
+      return rejectWithValue(typeof data?.error === 'string' ? data : { error: 'Не удалось оформить тариф. Попробуйте ещё раз.' });
+    }
+  },
 );
 
 export const fetchEvent = createAsyncThunk('event/fetchEvent', async (id: string) => {
@@ -122,6 +122,18 @@ const eventSlice = createSlice({
       .addCase(createEvent.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload ?? action.error.message ?? null;
+      })
+      .addCase(createPlanPurchase.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(createPlanPurchase.fulfilled, (state, action) => {
+        state.loading = false;
+        const createdEvents = action.payload.events;
+        const createdIds = new Set(createdEvents.map(event => event.id));
+        state.currentEvent = createdEvents[0] ?? null;
+        state.events = [...createdEvents, ...state.events.filter(event => !createdIds.has(event.id))];
+      })
+      .addCase(createPlanPurchase.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload?.error ?? action.error.message ?? null;
       })
       .addCase(fetchEvent.pending, (state) => { state.loading = true; })
       .addCase(fetchEvent.fulfilled, (state, action) => { state.loading = false; state.currentEvent = action.payload; })

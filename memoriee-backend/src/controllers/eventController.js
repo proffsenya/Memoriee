@@ -3,7 +3,8 @@ const Photo = require('../models/Photo');
 const GuestUsage = require('../models/GuestUsage');
 const GuestCode = require('../models/GuestCode');
 const EventPhotoTopUp = require('../models/EventPhotoTopUp');
-const { planPhotoLimit } = require('../services/photoQuota');
+const { getEventDateError } = require('../services/eventSchedule');
+const { guestCapacity, plans } = require('../config/eventPlans.json');
 const sequelize = require('../config/database');
 const { removeStoredPhoto } = require('../config/photoStorage');
 const { Transaction } = require('sequelize');
@@ -44,25 +45,6 @@ const PRESET_FILTERS = {
   }
 };
 
-const eventDateFormatter = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Europe/Moscow',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-function getEventDateError(date) {
-  const invalidDateMessage = 'Укажите корректную дату мероприятия';
-  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return invalidDateMessage;
-  }
-  const parsedDate = new Date(date + 'T00:00:00Z');
-  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
-    return invalidDateMessage;
-  }
-  return date < eventDateFormatter.format() ? 'Дата мероприятия не может быть в прошлом' : null;
-}
-
 exports.createEvent = async (req, res) => {
   try {
     const { name, date, category, filter, filterId, filterParams, filters, plan, extraPhotos, photosPerGuest, guestCount } = req.body;
@@ -70,12 +52,18 @@ exports.createEvent = async (req, res) => {
     const dateError = getEventDateError(date);
     if (dateError) return res.status(400).json({ code: 'INVALID_EVENT_DATE', error: dateError });
 
-    // Для плана используем maxPhotos + extraPhotos, для обычного события guestCount * photosPerGuest
+    const selectedPlan = Object.hasOwn(plans, plan) ? plans[plan] : null;
+    if (plan && (!selectedPlan || !Array.isArray(filters))) {
+      return res.status(400).json({ error: 'Укажите действующий тариф и фильтры' });
+    }
+    if (selectedPlan?.eventCount > 1) {
+      return res.status(400).json({ error: 'Для этого тарифа оформите оба мероприятия вместе' });
+    }
+
     let totalPhotos, finalFilterParams, eventFilters;
     
-    if (plan && filters) {
-      // Это план с несколькими фильтрами
-      totalPhotos = planPhotoLimit(plan) + (extraPhotos || 0);
+    if (selectedPlan) {
+      totalPhotos = selectedPlan.photosPerEvent + (extraPhotos || 0);
       eventFilters = filters;
       finalFilterParams = null;
     } else {
@@ -95,8 +83,8 @@ exports.createEvent = async (req, res) => {
       filters: eventFilters,
       plan: plan || null,
       extraPhotos: extraPhotos || 0,
-      photosPerGuest, 
-      guestCount, 
+      photosPerGuest: selectedPlan?.photosPerEvent ?? photosPerGuest,
+      guestCount: selectedPlan ? guestCapacity : guestCount,
       guestCodesRequired: true,
       photoLimitsReconciled: true,
       totalPhotos,

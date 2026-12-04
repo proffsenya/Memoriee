@@ -294,16 +294,16 @@ const GuestCamera = ({ eventId }: { eventId: string }) => {
   }
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-black">
+    <div className="relative h-dvh w-full overflow-hidden bg-slate-900">
       <Webcam
         audio={false}
         ref={webcamRef}
         screenshotFormat="image/jpeg"
         videoConstraints={{ facingMode: 'environment' }}
         onUserMediaError={(err) => setCameraError(typeof err === 'string' ? err : err.message)}
-        className="absolute inset-0 object-contain w-full h-full"
+        className="absolute inset-0 h-full w-full object-cover"
       />
-      
+
       {/* Top counter - guest name and remaining photos */}
       <div className="absolute left-0 right-0 top-0 flex justify-between items-start p-4 text-white">
         <div className="text-left">

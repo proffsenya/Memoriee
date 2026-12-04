@@ -104,19 +104,23 @@ exports.getUserFilters = async (req, res) => {
   }
 };
 
+const listAvailableFilters = async (userId, transaction) => {
+  const userFilters = await Filter.findAll({
+    where: { userId, type: 'custom' },
+    order: [['createdAt', 'DESC']],
+    transaction,
+  });
+  return [
+    ...PRESET_FILTERS.map(filter => ({ ...filter, id: filter.name.toLowerCase() })),
+    ...userFilters,
+  ];
+};
+
+exports.listAvailableFilters = listAvailableFilters;
+
 exports.getAllFilters = async (req, res) => {
   try {
-    const userFilters = await Filter.findAll({ 
-      where: { userId: req.userId, type: 'custom' },
-      order: [['createdAt', 'DESC']]
-    });
-    
-    const allFilters = [
-      ...PRESET_FILTERS.map(f => ({ ...f, id: f.name.toLowerCase() })),
-      ...userFilters
-    ];
-    
-    res.json(allFilters);
+    res.json(await listAvailableFilters(req.userId));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

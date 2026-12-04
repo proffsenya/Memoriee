@@ -32,3 +32,14 @@ export type CreateEventDTO = {
   photosPerGuest: number;
   guestCount: number;
 };
+
+export type PlanEventDetails = Pick<CreateEventDTO, 'name' | 'date' | 'category'> & {
+  extraPhotos: number;
+};
+
+export type CreatePlanPurchaseDTO = {
+  plan: string;
+  requestId: string;
+  events: PlanEventDetails[];
+  filterIds: string[];
+};

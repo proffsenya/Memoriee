@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../app/store/hooks';
 import { fetchUserEvents } from '../features/eventSlice/eventSlice';
 import { Link } from 'react-router-dom';
-import { Calendar, Users, Search, ArrowRight } from 'lucide-react';
+import { Calendar, Users, Search, ArrowRight, Image } from 'lucide-react';
+import { planGuestCapacity } from '../entities/event/plans';
 
 export const HistoryPage = () => {
   const dispatch = useAppDispatch();
@@ -68,7 +69,13 @@ export const HistoryPage = () => {
                   </div>
                   <div className="flex items-center gap-2 text-gray-300">
                     <Users size={16} className="text-indigo-400" />
-                    <span>{event.guestCount || 0} гостей</span>
+                    <span>{event.plan && event.guestCount === planGuestCapacity
+                      ? `До ${planGuestCapacity} гостевых кодов`
+                      : `${event.guestCount || 0} гостей`}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-gray-300">
+                    <Image size={16} className="text-indigo-400" />
+                    <span>Лимит {event.totalPhotos} кадров</span>
                   </div>
                 </div>
                 <div className="mt-4 pt-4 border-t border-slate-700 text-xs text-gray-500">
