@@ -1,0 +1,10 @@
+{
+  "photoPrice": 32,
+  "extraPhotosPerEventLimit": 500,
+  "guestCapacity": 999,
+  "plans": {
+    "Свадебный": { "eventCount": 1, "photosPerEvent": 200, "filterCount": 1, "price": 6500 },
+    "Праздничный": { "eventCount": 2, "photosPerEvent": 200, "filterCount": 2, "price": 9990 },
+    "Премиум": { "eventCount": 1, "photosPerEvent": 500, "filterCount": 3, "price": 14990 }
+  }
+}
